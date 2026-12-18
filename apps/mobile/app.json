@@ -1,0 +1,24 @@
+{
+  "expo": {
+    "name": "Califnco AquaPure",
+    "slug": "califnco-aquapure",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "automatic",
+    "splash": {
+      "backgroundColor": "#0284c7"
+    },
+    "android": {
+      "package": "com.califnco.aquapure",
+      "adaptiveIcon": {
+        "backgroundColor": "#0284c7"
+      },
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ]
+    },
+    "plugins": [
+      "expo-notifications"
+    ]
+  }
+}

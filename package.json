@@ -1,0 +1,13 @@
+{
+  "name": "califnco-aquapure",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Califnco Round 1 Technical Assignment - Water Purifier E-Commerce Mobile App, Vercel Admin Panel, and AI Automation",
+  "scripts": {
+    "admin:dev": "npm --prefix apps/admin run dev",
+    "admin:build": "npm --prefix apps/admin run build",
+    "mobile:start": "npm --prefix apps/mobile run start",
+    "mobile:android": "npm --prefix apps/mobile run android",
+    "seed": "node scripts/seed-products.mjs"
+  }
+}

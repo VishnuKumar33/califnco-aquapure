@@ -1,0 +1,208 @@
+{
+  "name": "Califnco Daily Product Poster (Instagram + WAHA WhatsApp Status)",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "days",
+              "triggerAtHour": 10,
+              "triggerAtMinute": 0
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Daily 10AM Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [220, 300]
+    },
+    {
+      "parameters": {
+        "operation": "read",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Sheet1" },
+        "filters": {
+          "conditions": [
+            { "lookupColumn": "posted", "lookupValue": "FALSE" }
+          ]
+        },
+        "options": { "returnFirstMatch": true }
+      },
+      "id": "google-sheets-read",
+      "name": "Pick 1 Unposted Product",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [440, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "key", "value": "={{ $env.GEMINI_API_KEY }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"contents\": [{\n    \"parts\": [{\n      \"text\": \"Write an engaging Instagram product post caption (max 100 words) with 12 relevant hashtags for this water purifier product: {{ $json.name }} ({{ $json.category }}), Price ₹{{ $json.price }}, Specs: {{ $json.specs }}. Brand: Califnco AquaPure.\"\n    }]\n  }]\n}"
+      },
+      "id": "gemini-caption",
+      "name": "Generate Caption + Hashtags (Gemini)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 200]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api-inference.huggingface.co/models/black-forest-labs/FLUX.1-schnell",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            { "name": "Authorization", "value": "=Bearer {{ $env.HF_API_TOKEN }}" }
+          ]
+        },
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"inputs\": \"Clean studio commercial product photography of {{ $json.name }}, modern sleek water purifier appliance on white marble countertop, soft natural lighting, ultra crisp, photorealistic\"\n}",
+        "options": {
+          "response": { "response": { "responseFormat": "file" } }
+        }
+      },
+      "id": "hf-image-gen",
+      "name": "Generate Product Image (HuggingFace)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [680, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.imgbb.com/1/upload",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "key", "value": "={{ $env.IMGBB_API_KEY }}" }
+          ]
+        },
+        "sendBody": true,
+        "contentType": "multipart-form-data",
+        "bodyParameters": {
+          "parameters": [
+            { "parameterType": "formBinaryData", "name": "image", "inputDataFieldName": "data" }
+          ]
+        }
+      },
+      "id": "imgbb-upload",
+      "name": "Upload Image to ImgBB",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [920, 420]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v20.0/{{ $env.IG_USER_ID }}/media",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "image_url", "value": "={{ $('Upload Image to ImgBB').item.json.data.url }}" },
+            { "name": "caption", "value": "={{ $('Generate Caption + Hashtags (Gemini)').item.json.candidates[0].content.parts[0].text }}" },
+            { "name": "access_token", "value": "={{ $env.META_ACCESS_TOKEN }}" }
+          ]
+        }
+      },
+      "id": "ig-create-container",
+      "name": "Instagram Create Media Container",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1160, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://graph.facebook.com/v20.0/{{ $env.IG_USER_ID }}/media_publish",
+        "sendQuery": true,
+        "queryParameters": {
+          "parameters": [
+            { "name": "creation_id", "value": "={{ $json.id }}" },
+            { "name": "access_token", "value": "={{ $env.META_ACCESS_TOKEN }}" }
+          ]
+        }
+      },
+      "id": "ig-publish",
+      "name": "Instagram Publish Post",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 240]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://waha:3000/api/default/status/image",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n  \"file\": {\n    \"mimetype\": \"image/png\",\n    \"url\": \"{{ $('Upload Image to ImgBB').item.json.data.url }}\"\n  },\n  \"caption\": \"{{ $('Generate Caption + Hashtags (Gemini)').item.json.candidates[0].content.parts[0].text }}\"\n}"
+      },
+      "id": "waha-whatsapp-status",
+      "name": "Post to WhatsApp Status (WAHA Bonus)",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1400, 440]
+    },
+    {
+      "parameters": {
+        "operation": "update",
+        "documentId": { "__rl": true, "mode": "id", "value": "YOUR_GOOGLE_SHEET_ID" },
+        "sheetName": { "__rl": true, "mode": "name", "value": "Sheet1" },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "sku": "={{ $('Pick 1 Unposted Product').item.json.sku }}",
+            "posted": "TRUE"
+          },
+          "matchingColumns": ["sku"]
+        }
+      },
+      "id": "mark-posted",
+      "name": "Mark Product Posted in Sheet",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.4,
+      "position": [1640, 320]
+    }
+  ],
+  "connections": {
+    "Daily 10AM Trigger": {
+      "main": [[{ "node": "Pick 1 Unposted Product", "type": "main", "index": 0 }]]
+    },
+    "Pick 1 Unposted Product": {
+      "main": [[
+        { "node": "Generate Caption + Hashtags (Gemini)", "type": "main", "index": 0 },
+        { "node": "Generate Product Image (HuggingFace)", "type": "main", "index": 0 }
+      ]]
+    },
+    "Generate Product Image (HuggingFace)": {
+      "main": [[{ "node": "Upload Image to ImgBB", "type": "main", "index": 0 }]]
+    },
+    "Upload Image to ImgBB": {
+      "main": [[
+        { "node": "Instagram Create Media Container", "type": "main", "index": 0 },
+        { "node": "Post to WhatsApp Status (WAHA Bonus)", "type": "main", "index": 0 }
+      ]]
+    },
+    "Instagram Create Media Container": {
+      "main": [[{ "node": "Instagram Publish Post", "type": "main", "index": 0 }]]
+    },
+    "Instagram Publish Post": {
+      "main": [[{ "node": "Mark Product Posted in Sheet", "type": "main", "index": 0 }]]
+    },
+    "Post to WhatsApp Status (WAHA Bonus)": {
+      "main": [[{ "node": "Mark Product Posted in Sheet", "type": "main", "index": 0 }]]
+    }
+  }
+}

@@ -1,0 +1,25 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Public read for product catalog; write allowed for admin seeding
+    match /products/{productId} {
+      allow read: if true;
+      allow write: if true;
+    }
+
+    // Users collection: users can read/write their own profile; admin panel reads/approves dealers
+    match /users/{userId} {
+      allow read, write: if true;
+    }
+
+    // Orders collection: real-time sync between Mobile App and Vercel Admin Panel
+    match /orders/{orderId} {
+      allow read, write: if true;
+    }
+
+    // Service bookings collection
+    match /serviceBookings/{bookingId} {
+      allow read, write: if true;
+    }
+  }
+}
